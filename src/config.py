@@ -68,7 +68,8 @@ N_ITER = 10000                   # maximum number of iterations
 # Convergence: the steady state (df/dtau = 0) is reached when f barely changes in one iteration:
 #     r = sqrt(sum((f_new - f_old)^2)) / sqrt(sum(f_new^2)) < TOL
 # The sums run over energy and pitch angle, and r must be below TOL at every checked depth.
-TOL = 4.0e-5                     # tolerance on r
+TOL = 1.0e-6                     # tolerance on r                    
+# (4e-5 left up/down 5 % too low for gamma=3, CEB)
 CHECK_EVERY = 200                # check convergence every this many iterations
 MIN_ITER = 500                   # never stop before this iteration (beam still entering)
 
