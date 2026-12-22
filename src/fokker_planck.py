@@ -543,6 +543,7 @@ def run_model(gamma, model, verbose=True):
     impose_boundaries(f, fbc, mu)
 
     last_diag = None
+    check_idx = [int(np.argmin(np.abs(xi - x))) for x in (1e18, 1e19, 1e20)]  
 
     for it in range(C.N_ITER):
         f_old = f.copy()
@@ -568,7 +569,7 @@ def run_model(gamma, model, verbose=True):
 
         # Convergence check at the diagnostic depth
         if it % C.CHECK_EVERY == 0:
-            r = rel_cut(f, f_old, IS_DIAG)
+            r = max(rel_cut(f, f_old, i) for i in check_idx)
             last_diag = diagnostics_terms(n_dimless, sigma_dimless, z, mu, eps, alpha, IS_DIAG)
 
             if verbose:
@@ -586,6 +587,8 @@ def run_model(gamma, model, verbose=True):
                 if verbose:
                     print(f"Converged gamma={gamma}, model={model}, it={it}")
                 break
+    else:                                                   
+        print(f"WARNING: gamma={gamma}, model={model} did NOT converge in {C.N_ITER} iterations")
 
     if last_diag is None:
         last_diag = diagnostics_terms(n_dimless, sigma_dimless, z, mu, eps, alpha, IS_DIAG)
