@@ -51,7 +51,7 @@ NS = 100                         # points in column depth s (log-spaced)
 NZ = 60                           # points in energy z (log-spaced)
 NMU = 80                         # points in pitch-angle cosine mu (linear in [-1, 1])
 
-XI_DIAG = 1.0e18                 # column depth [cm^-2] used for convergence checks and diagnostics
+XI_DIAG = 1.0e18                 # column depth [cm^-2]
 
 
 # Numerics
