@@ -26,7 +26,8 @@ Theoretical model of the transport of flare-accelerated electrons with the Fokke
 ├── scripts/                 what you run
 │   ├── run_solver.py        1. solves Fokker–Planck and saves f to results/fokker_planck/
 │   ├── run_pipeline.py      2. HXR polarization CSVs (energy, flux, Q/I)
-│   └── make_figures.py      3. figures, reading the saved f (never re-solves)
+│   ├── make_figures.py      3. figures, reading the saved f (never re-solves)
+│   └── make_summary_figure.py  4. integrated Q/I for beam, Gaussian and isotropic injection
 ├── run_all.sh               runs 1, 2 and 3 in order
 ├── results/
 │   ├── fokker_planck/       f (.npz, not tracked by git), summary and profiles, Fig. 4, Fig. 1 v6, heatmaps
