@@ -55,11 +55,15 @@ XI_DIAG = 1.0e18                 # column depth [cm^-2] used for convergence che
 
 
 # Numerics
+
 DTAU = 2.0e-5                    # pseudo-time step
-N_ITER = 2600                    # maximum number of iterations
-TOL = 4.0e-5                     # convergence tolerance on the relative change of f at XI_DIAG
+N_ITER = 10000                   # maximum number of iterations
+# Convergence: the steady state (df/dtau = 0) is reached when f barely changes in one iteration:
+#     r = sqrt(sum((f_new - f_old)^2)) / sqrt(sum(f_new^2)) < TOL
+# The sums run over energy and pitch angle, and r must be below TOL at every checked depth.
+TOL = 4.0e-5                     # tolerance on r
 CHECK_EVERY = 200                # check convergence every this many iterations
-MIN_ITER = 500                   # never stop before this iteration
+MIN_ITER = 500                   # never stop before this iteration (beam still entering)
 
 EPS_EVERY = 2                    # update the electric field every this many iterations
 OMEGA_EPS = 0.35                 # under-relaxation of the electric field update
