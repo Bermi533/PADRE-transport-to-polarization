@@ -19,8 +19,8 @@ import config as C
 # Column depth scale [cm^-2] corresponding to s = 1.0 (dimensionless)
 E0_erg = C.E0_keV * C.erg_per_keV
 
-# s = xi * pi e^4 lnLambda / E0^2  =  xi / xi0
-xi0 = E0_erg**2 / (np.pi * C.e_esu**4 * C.lnLambda)
+# s = xi * NU_FACTOR * pi e^4 lnLambda / E0^2  =  xi / xi0
+xi0 = E0_erg**2 / (C.NU_FACTOR * np.pi * C.e_esu**4 * C.lnLambda)
 smin = C.xi_min / xi0
 smax = C.xi_max / xi0
 
@@ -52,7 +52,8 @@ n_dimless = C.n_cor + (C.n_chr - C.n_cor) * 0.5 * (
 sigma_base = (1.97 * np.sqrt(2.0 * np.pi)) * (3.0/4.0)* C.n0 * (
     (C.k_B * T_arr)**1.5 / (np.sqrt(C.me_g)  * C.F0))
 
-sigma_dimless = C.SIGMA_FACTOR * sigma_base
+# NU_FACTOR enters because eps is normalized with the collision rate
+sigma_dimless = C.SIGMA_FACTOR * C.NU_FACTOR * sigma_base
 
 # Magnetic field
 # alpha_B = d ln B / d s = xi0 * d ln B / d xi, constant above XI_C_MAG and zero below.

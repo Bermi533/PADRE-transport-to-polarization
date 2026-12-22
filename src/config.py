@@ -1,22 +1,24 @@
 """
 Every tunable parameter of the model lives here, so a run is fully described by this file.
 
-Dimensionless variables (Siversky & Zharkova 2009):
+Dimensionless variables (Siversky & Zharkova 2009, with the collision rate scaled by NU_FACTOR):
 
-    tau = t * 2 pi e^4 n0 lnLambda / sqrt(2 me E0^3)      time
-    s   = xi * pi e^4 lnLambda / E0^2 = xi / xi0           column depth
-    z   = E / E0                                           electron energy
-    mu  = cos(theta)                                       pitch-angle cosine
-    eps = E_field * E0 / (2 pi e^3 n0 lnLambda)            return-current electric field
-    n   = n_p / n0                                         ambient density
+    tau = t * NU_FACTOR * 2 pi e^4 n0 lnLambda / sqrt(2 me E0^3)      time
+    s   = xi * NU_FACTOR * pi e^4 lnLambda / E0^2 = xi / xi0          column depth
+    z   = E / E0                                                      electron energy
+    mu  = cos(theta)                                                  pitch-angle cosine
+    eps = E_field * E0 / (NU_FACTOR * 2 pi e^3 n0 lnLambda)           return-current electric field
+    n   = n_p / n0                                                    ambient density
 
-Units are CGS throughout.
+NU_FACTOR = 1 recovers the original definitions of the paper.
+
+Units are CGS
 
 SINGLE CONFIGURATION
 --------------------
 The solver, the pipeline and the figures all use this one file: the pipeline and the
 figures read the distribution f saved by scripts/run_solver.py, so everything comes
-from the same Fokker-Planck solution. Values follow Siversky & Zharkova (2009).
+from the same Fokker-Planck solution.
 """
 
 # CGS constants
@@ -25,6 +27,11 @@ me_g = 9.1093837015e-28          # electron mass [g]
 k_B = 1.380649e-16               # Boltzmann constant [erg/K]
 erg_per_keV = 1.602176634e-9     # 1 keV in erg
 lnLambda = 20.0                  # Coulomb logarithm
+
+# Collision rate nu = NU_FACTOR * 2 pi e^4 n lnLambda / (me^2 V^3)
+#   2.0 = 4 pi e^4: electrons + protons, as in Jeffrey et al. (2020) and Allred et al. (2020)
+#   1.0 = 2 pi e^4: Siversky & Zharkova (2009)
+NU_FACTOR = 2.0
 
 # Constants for the bremsstrahlung cross sections
 MEC2_KEV = 510.99895             # electron rest energy [keV]
