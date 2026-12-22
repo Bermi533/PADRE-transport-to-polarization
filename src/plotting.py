@@ -18,18 +18,35 @@ Polarization and spectra (bremsstrahlung):
     plot_polarization_vs_angle    Q/I vs viewing angle
     plot_intensity_panels         integrated intensity by case, by angle, and local photon index
     make_fig5                     HXR spectra (theta = 0, 90, 180) and polarization (theta = 90) across depth
+                                  (also used for the depth-integrated version, one row per model)
+    plot_integrated_polarization_summary   depth-integrated Q/I vs energy at several viewing angles,
+                                  one panel per (gamma, injection): the limit cases side by side
 """
 
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import NullFormatter
 from scipy.ndimage import uniform_filter
 
 from grid import z, mu, xi, s, E_keV, A_cross, IS_DIAG
 from fokker_planck import density_mu_sign_eq22
 from bremsstrahlung import single_electron_polarization
 from data_io import read_csv
+
+
+def _clean_log_ticks(axes, ticks=(20, 50, 100, 200, 500)):
+    """
+    Readable photon-energy axes: labelled ticks at 20, 50, 100, 200, 500 keV and no minor labels
+    (matplotlib's default minor labels overlap when the panels are narrow).
+    """
+    for ax in np.ravel(axes):
+        lo, hi = ax.get_xlim()
+        major = [t for t in ticks if lo <= t <= hi]
+        ax.xaxis.set_minor_formatter(NullFormatter())
+        ax.set_xticks(major)
+        ax.set_xticklabels([f"{t:g}" for t in major])
 
 
 def _save(fig, outname, dpi=200, **kw):
@@ -392,7 +409,8 @@ def plot_intensity_panels(photon_keV, I_a, I_b, thetas_b, gamma_b, model_b, thet
 
 
 def make_fig5(data, rows, photon_keV, thetas=(0.0, 90.0, 180.0), theta_pol=90.0,
-              outname="fig5_hxr_spectra_polarization.png"):
+              outname="fig5_hxr_spectra_polarization.png",
+              title="Hard X-ray spectra and polarization degree across depth", p_ylim=(-0.75, 0.35)):
     """
     HXR spectra and polarization degree across depth (like Fig. 5 of Zharkova et al. 2010).
 
@@ -401,7 +419,8 @@ def make_fig5(data, rows, photon_keV, thetas=(0.0, 90.0, 180.0), theta_pol=90.0,
     Red gamma = 3, blue gamma = 7. Solid: total, dotted: downward (mu > 0), dashed: upward (mu < 0).
     Each intensity curve set is normalized to its own total maximum (times 1e8), to compare shapes.
 
-    `data` comes from polarization.fig5_data.
+    `data` comes from polarization.fig5_data (or polarization.integrated_fig5_data, with one row
+    per model). `title` is the figure title and `p_ylim` the y range of the polarization column.
     """
     colors = {3: "red", 7: "blue"}
     nrow = len(rows)
@@ -442,7 +461,7 @@ def make_fig5(data, rows, photon_keV, thetas=(0.0, 90.0, 180.0), theta_pol=90.0,
                 axp.semilogx(photon_keV, P[-1], color=colors[gamma], lw=0.8, ls="--")
 
         axp.set_xlim(photon_keV[0], photon_keV[-1])
-        axp.set_ylim(-0.75, 0.35)
+        axp.set_ylim(*p_ylim)
         axp.axhline(0.0, color="k", lw=0.5)
         if r == 0:
             axp.set_title("Polarization\n" + rf"$\theta={int(theta_pol)}^\circ$", fontsize=9)
@@ -451,6 +470,47 @@ def make_fig5(data, rows, photon_keV, thetas=(0.0, 90.0, 180.0), theta_pol=90.0,
             axp.set_xlabel("Energy, keV", fontsize=8)
         axp.tick_params(axis="both", which="both", labelsize=7, direction="in", top=True, right=True)
 
-    fig.suptitle("Hard X-ray spectra and polarization degree across depth", fontsize=12, y=0.995)
+    _clean_log_ticks(axes)
+    fig.suptitle(title, fontsize=12, y=0.995)
     plt.tight_layout(rect=[0.04, 0.02, 0.98, 0.985])
     _save(fig, outname, dpi=220)
+
+
+def plot_integrated_polarization_summary(photon_keV, QI, injections, gammas, thetas, model,
+                                         outname="polarization_integrated_summary.png",
+                                         injection_labels=None):
+    """
+    Depth-integrated polarization Q/I versus photon energy for several viewing angles.
+
+    One row per gamma, one column per injection (e.g. beam / Gaussian / isotropic), so the
+    limit cases can be compared at a glance. Shaded band: SHARP energy range (up to 100 keV).
+
+    QI : dict {(injection, gamma, theta): Q_tot/I_tot array over photon_keV}
+    """
+    injection_labels = injection_labels or {}
+    nrow, ncol = len(gammas), len(injections)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 3.4 * nrow), sharex=True, sharey=True,
+                             squeeze=False)
+    cmap = plt.get_cmap("viridis")
+    for r, gamma in enumerate(gammas):
+        for c, inj in enumerate(injections):
+            ax = axes[r, c]
+            ax.axvspan(photon_keV[0], 100.0, color="0.92", zorder=0)
+            for it, th in enumerate(thetas):
+                ax.semilogx(photon_keV, QI[(inj, gamma, th)], lw=1.6,
+                            color=cmap(it / max(len(thetas) - 1, 1)), label=rf"$\theta={th:.0f}^\circ$")
+            ax.axhline(0.0, color="k", lw=0.6)
+            ax.set_xlim(photon_keV[0], photon_keV[-1])
+            ax.grid(alpha=0.3, which="both")
+            ax.tick_params(which="both", direction="in", top=True, right=True)
+            if r == 0:
+                ax.set_title(injection_labels.get(inj, inj), fontsize=10)
+            if c == 0:
+                ax.set_ylabel(rf"$\gamma={gamma:g}$" + "\nintegrated $Q/I$")
+            if r == nrow - 1:
+                ax.set_xlabel("Photon energy (keV)")
+    axes[0, 0].legend(frameon=False, fontsize=7, loc="lower right")
+    _clean_log_ticks(axes)
+    fig.suptitle(f"Depth-integrated HXR polarization, model {model} (grey: SHARP band)", fontsize=11)
+    plt.tight_layout()
+    _save(fig, outname)

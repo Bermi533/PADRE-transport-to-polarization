@@ -6,8 +6,25 @@ From the full distribution f(s, z, mu) to observable HXR spectra and polarizatio
     stokes_per_layer      I, Q, U for every solver layer
     depth_integrated      I, Q, U summed over all layers with weight d(xi) (Eq. 7),
                           which is what SHARP sees since it does not resolve the layers
+    integrated_stokes     stokes_per_layer + depth_integrated in one call
+    polarization_from_stokes   degree, signed Q/I and angle from (I, Q, U)
     angle_scan            Q/I versus viewing angle, integrated and at one depth
     fig5_data             spectra and Q/I by depth, model and angle for the Fig. 5 figure
+    integrated_fig5_data  the same quantities integrated over depth (Fig. 5 layout, one row per model)
+
+HOW TO INTEGRATE THE POLARIZATION OVER DEPTH
+--------------------------------------------
+Stokes parameters of incoherent radiation are additive, polarization degrees are not.
+Every layer is first turned into (I, Q, U), all in the SAME reference frame (here: Q referred
+to the plane of B and the line of sight, the same for every layer because B and theta do not
+change along the loop). Then I, Q and U are integrated over the column depth separately, and only
+at the end
+
+    P = sqrt(Q_tot^2 + U_tot^2) / I_tot,      chi = 0.5 * atan2(U_tot, Q_tot).
+
+This is Eqs. (7)-(8) of Zharkova et al. (2010, A&A 512, A8). Since U = 0 here, P = |Q_tot| / I_tot,
+which equals the INTENSITY-WEIGHTED mean of the layer values Q_i/I_i, weights I_i d(xi_i).
+A plain average of Q_i/I_i ignores that the layers are not equally bright and gives the wrong answer.
 
 All intensities are in arbitrary code units: they are only comparable between results
 of the same run (same gamma, model, theta and photon energies).
@@ -17,7 +34,7 @@ import time
 import numpy as np
 
 from grid import z, mu, xi, layer_thickness
-from bremsstrahlung import stokes_hxr, refinar_f2
+from bremsstrahlung import stokes_hxr, stokes_hxr_parallel, refinar_f2
 
 
 def f_at_depth(f_all, xi_obj):
@@ -50,14 +67,16 @@ def refine_all_layers(f_all):
     return [refinar_f2(np.ascontiguousarray(f_all[i]), z, mu) for i in range(f_all.shape[0])]
 
 
-def stokes_per_layer(f_all, photon_keV, theta_deg, refined=None, verbose=True):
+def stokes_per_layer(f_all, photon_keV, theta_deg, refined=None, verbose=True, part=0):
     """
     I, Q, U for every solver layer.
+
+    part = 0 total, 1 only downward electrons (mu > 0), -1 only upward electrons (mu < 0).
 
     Returns (I_layer, Q_layer, U_layer, n_bad), arrays of shape (NS, n_photon).
     Pass `refined` (from refine_all_layers) to avoid refining again.
     """
-    ns = f_all.shape[0]
+    ns = len(refined) if refined is not None else f_all.shape[0]
     I_layer = np.zeros((ns, photon_keV.size))
     Q_layer = np.zeros_like(I_layer)
     U_layer = np.zeros_like(I_layer)
@@ -68,7 +87,7 @@ def stokes_per_layer(f_all, photon_keV, theta_deg, refined=None, verbose=True):
             f2_f, E_f, mu_f = refinar_f2(np.ascontiguousarray(f_all[i]), z, mu)
         else:
             f2_f, E_f, mu_f = refined[i]
-        I_i, Q_i, U_i, bad = stokes_hxr(f2_f, photon_keV, theta_deg, E_f, mu_f, 0)
+        I_i, Q_i, U_i, bad = stokes_hxr_parallel(f2_f, photon_keV, theta_deg, E_f, mu_f, part)
         I_layer[i] = I_i
         Q_layer[i] = Q_i
         U_layer[i] = U_i
@@ -80,13 +99,58 @@ def stokes_per_layer(f_all, photon_keV, theta_deg, refined=None, verbose=True):
 
 def depth_integrated(I_layer, Q_layer, U_layer):
     """
-    Sum over all layers with weight d(xi), Eq. (7). Returns (I_tot, Q_tot, U_tot).
+    Integrate the Stokes parameters over column depth, Eq. (7) of Zharkova et al. (2010):
+
+        I_tot = sum_i I_i d(xi_i),   Q_tot = sum_i Q_i d(xi_i),   U_tot = sum_i U_i d(xi_i)
+
+    I_i, Q_i, U_i are the emission per unit column depth of layer i (stokes_per_layer) and
+    d(xi_i) the layer thickness from grid.layer_thickness (trapezoidal weights on the real xi grid;
+    the top layer also covers 0 < xi < xi[0]). The polarization is computed AFTER the sum, with
+    polarization_from_stokes(I_tot, Q_tot, U_tot); never sum or average Q/I itself.
+
+    The flux-tube area is not included: in a converging field the area S ~ 1/B and the beam density
+    n_e ~ B compensate (Zharkova et al. 2010, text after Eq. 7).
+
+    Returns (I_tot, Q_tot, U_tot).
     """
     dxi = layer_thickness()
     I_tot = np.sum(I_layer * dxi[:, None], axis=0)
     Q_tot = np.sum(Q_layer * dxi[:, None], axis=0)
     U_tot = np.sum(U_layer * dxi[:, None], axis=0)
     return I_tot, Q_tot, U_tot
+
+
+def integrated_stokes(f_all, photon_keV, theta_deg, refined=None, part=0):
+    """
+    Depth-integrated (I, Q, U) for one viewing angle: stokes_per_layer + depth_integrated.
+
+    Also returns the per-layer arrays, so the same call can be used for diagnostics.
+    Returns (I_tot, Q_tot, U_tot, I_layer, Q_layer, U_layer).
+    """
+    I_l, Q_l, U_l, _ = stokes_per_layer(f_all, photon_keV, theta_deg, refined=refined,
+                                        verbose=False, part=part)
+    I_tot, Q_tot, U_tot = depth_integrated(I_l, Q_l, U_l)
+    return I_tot, Q_tot, U_tot, I_l, Q_l, U_l
+
+
+def polarization_from_stokes(I, Q, U):
+    """
+    Linear polarization from Stokes parameters (already summed over whatever is being combined).
+
+    Returns
+    -------
+    P : degree of linear polarization sqrt(Q^2 + U^2) / I, always >= 0
+    QI : signed Q / I. In this model U = 0, so |QI| = P and the sign gives the orientation:
+         QI < 0 means polarization parallel to the sky projection of B (Komarov et al. 2016 convention)
+    chi_deg : polarization angle 0.5 * atan2(U, Q) [deg], measured from the Q reference direction
+    Where I = 0 the three outputs are 0.
+    """
+    I = np.asarray(I, dtype=float)
+    ok = I > 0.0
+    P = np.divide(np.hypot(Q, U), I, out=np.zeros_like(I), where=ok)
+    QI = np.divide(Q, I, out=np.zeros_like(I), where=ok)
+    chi_deg = np.degrees(0.5 * np.arctan2(U, Q))
+    return P, QI, chi_deg
 
 
 def integrated_intensity(f_all, photon_keV, thetas, refined=None):
@@ -183,4 +247,38 @@ def fig5_data(results, photon_keV, rows, thetas=(0.0, 90.0, 180.0), theta_pol=90
                         entry["P"][part] = np.divide(Q, I, out=np.zeros_like(Q), where=I > 0)
             data[(r, gamma)] = entry
             print(f"fig5: row {r} ({row_label.replace(chr(10), ' ')}), gamma={gamma} done")
+    return data
+
+
+def integrated_fig5_data(results, photon_keV, models, thetas=(0.0, 90.0, 180.0), theta_pol=90.0,
+                         gammas=(3, 7)):
+    """
+    Fig. 5 quantities integrated over depth: what an instrument that does not resolve the
+    layers (SHARP) would see. One row per model.
+
+    For each (model, gamma), theta and part (total / downward / upward electrons) the Stokes
+    parameters of every layer are integrated over xi (depth_integrated), and the polarization of
+    each part is Q_part_tot / I_part_tot. The total is computed on its own (part = 0), not as
+    down + up, because the refined mu grid has a cell centred exactly on mu = 0 that belongs to neither part.
+
+    Returns
+    -------
+    data : dict keyed by (row_index, gamma) with the same structure as fig5_data:
+        "I"[theta][part] and "P"[part], part = 0 (total), 1 (mu > 0), -1 (mu < 0)
+    """
+    data = {}
+    for r, model in enumerate(models):
+        for gamma in gammas:
+            t0 = time.time()
+            refined = refine_all_layers(results[(gamma, model)])
+            entry = {"I": {}, "P": {}}
+            for th in sorted(set(list(thetas) + [theta_pol])):
+                entry["I"][th] = {}
+                for part in (0, 1, -1):
+                    I_t, Q_t, U_t, _, _, _ = integrated_stokes(None, photon_keV, th, refined=refined, part=part)
+                    entry["I"][th][part] = I_t
+                    if th == theta_pol:
+                        entry["P"][part] = np.divide(Q_t, I_t, out=np.zeros_like(Q_t), where=I_t > 0)
+            data[(r, gamma)] = entry
+            print(f"integrated fig5: {model}, gamma={gamma} done ({time.time() - t0:.0f}s)")
     return data

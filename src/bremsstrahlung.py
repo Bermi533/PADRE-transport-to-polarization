@@ -28,7 +28,7 @@ cache=True. If you change them in config.py, delete the __pycache__ folders so n
 """
 
 import numpy as np
-from numba import njit
+from numba import njit, prange
 from scipy.interpolate import RegularGridInterpolator
 
 import config as C
@@ -318,6 +318,29 @@ def stokes_hxr(f2, fotones_keV, theta_deg, E_keV, mu, parte):
         U[ie] = accU
 
     return I, Q, U, n_malos
+
+
+# Same kernel, parallel over photon energies
+@njit(cache=True, parallel=True)
+def stokes_hxr_parallel(f2, fotones_keV, theta_deg, E_keV, mu, parte):
+    """
+    Same result as stokes_hxr, but the photon energies are spread over the CPU cores.
+
+    Each photon energy is an independent integral, so this only changes the speed,
+    not the numbers. Used by the depth integrals, which call the kernel once per layer.
+    """
+    nE = fotones_keV.size
+    I = np.zeros(nE)
+    Q = np.zeros(nE)
+    U = np.zeros(nE)
+    bad = np.zeros(nE, dtype=np.int64)
+    for ie in prange(nE):
+        Ii, Qi, Ui, bi = stokes_hxr(f2, fotones_keV[ie:ie + 1], theta_deg, E_keV, mu, parte)
+        I[ie] = Ii[0]
+        Q[ie] = Qi[0]
+        U[ie] = Ui[0]
+        bad[ie] = bi
+    return I, Q, U, bad.sum()
 
 
 # Refined Grid for the emission integral

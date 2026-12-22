@@ -25,33 +25,39 @@ def grid_tag():
     return f"{C.NS}x{C.NZ}x{C.NMU}"
 
 
-def f_path(gamma, model):
-    """Path of the saved distribution for one (gamma, model)."""
-    return FP_DIR / f"f_gamma{gamma:g}_{model}_{grid_tag()}.npz"
+def injection_tag(injection="gaussian"):
+    """'' for the default Gaussian injection (keeps the old file names), '_beam' or '_isotropic' otherwise."""
+    return "" if injection == "gaussian" else f"_{injection}"
 
 
-def save_f(gamma, model, f, eps, integ, diag, runtime):
+def f_path(gamma, model, injection="gaussian"):
+    """Path of the saved distribution for one (gamma, model, injection)."""
+    return FP_DIR / f"f_gamma{gamma:g}_{model}{injection_tag(injection)}_{grid_tag()}.npz"
+
+
+def save_f(gamma, model, f, eps, integ, diag, runtime, injection="gaussian"):
     """Save the steady-state distribution and its diagnostics to results/fokker_planck/."""
     FP_DIR.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
-        f_path(gamma, model),
+        f_path(gamma, model, injection),
         f=f, eps=eps, integ=integ, diag=np.array(diag), runtime=runtime,
     )
 
 
-def load_f(gamma, model):
+def load_f(gamma, model, injection="gaussian"):
     """Load f(s, z, mu) for one (gamma, model). Raises FileNotFoundError if the solver has not been run."""
-    p = f_path(gamma, model)
+    p = f_path(gamma, model, injection)
     if not p.exists():
         raise FileNotFoundError(
             f"{p} not found. Run first:  python scripts/run_solver.py --gamma {gamma:g} --model {model}"
+            f" --injection {injection}"
         )
     return np.load(p)["f"]
 
 
-def load_results(gammas, models):
-    """Load every available (gamma, model) into a dict {(gamma, model): f}."""
-    return {(g, m): load_f(g, m) for g in gammas for m in models}
+def load_results(gammas, models, injection="gaussian"):
+    """Load every (gamma, model) of one injection into a dict {(gamma, model): f}."""
+    return {(g, m): load_f(g, m, injection) for g in gammas for m in models}
 
 
 def write_csv(path, photon_keV, flux_norm, qi):

@@ -42,13 +42,17 @@ from grid import (
 
 
 # Injection
-def make_injection_bc(gamma):
+def make_injection_bc(gamma, injection="gaussian"):
     """
     Injected distribution f(z, mu) at the top boundary, Eq. (15).
 
     Energy part:  z^(DELTA_LOW - 1) / (z^(DELTA_LOW + gamma) + 1)
                   (a power law of index gamma at high energy, smoothly turned over at low energy)
-    Angle part:   exp[-(1 - mu)^2 / DELTA_MU^2] for mu > 0 (downward beam), 0 for mu <= 0.
+    Angle part, set by `injection` (see config.INJECTIONS):
+        "gaussian"  : exp[-(1 - mu)^2 / DELTA_MU^2] for mu > 0 (downward beam), 0 for mu <= 0  (Eq. 15)
+        "beam"      : exp[-(1 - mu)^2 / DELTA_MU_BEAM^2] for mu > 0, the narrowest beam the mu grid
+                      resolves (fully beamed limit; see config.py for why it is not a delta at mu = 1)
+        "isotropic" : 1 for every mu > 0, 0 for mu <= 0 (isotropic downward hemisphere)
 
     Normalized with Eq. (16), F_top / F0 = 1:  int z^2 mu f dz dmu = 1.
 
@@ -61,7 +65,14 @@ def make_injection_bc(gamma):
 
     shape_mu = np.zeros_like(mm)
     pos = mm > 0.0
-    shape_mu[pos] = np.exp(-((1.0 - mm[pos])**2) / C.DELTA_MU**2)
+    if injection == "gaussian":
+        shape_mu[pos] = np.exp(-((1.0 - mm[pos])**2) / C.DELTA_MU**2)
+    elif injection == "beam":
+        shape_mu[pos] = np.exp(-((1.0 - mm[pos])**2) / C.DELTA_MU_BEAM**2)
+    elif injection == "isotropic":
+        shape_mu[pos] = 1.0              # no preferred direction inside the downward hemisphere
+    else:
+        raise ValueError(f"unknown injection '{injection}', use one of {C.INJECTIONS}")
 
     raw = shape_E * shape_mu
 
@@ -505,7 +516,7 @@ def diagnostics_terms(n_dimless, sigma, z, mu, eps, alpha_B, isel):
 
 
 # Solver
-def run_model(gamma, model, verbose=True):
+def run_model(gamma, model, injection="gaussian", verbose=True):
     """
     Solve the Fokker-Planck equation to steady state for one injected beam and one model.
 
@@ -515,6 +526,8 @@ def run_model(gamma, model, verbose=True):
         Spectral index of the injected beam (Eq. 15).
     model : str
         "C", "CE", "CB" or "CEB". "E" switches on the electric field, "B" the magnetic convergence.
+    injection : str
+        Pitch-angle shape of the injected beam: "gaussian" (Eq. 15), "beam" or "isotropic".
     verbose : bool
         Print convergence and diagnostics every config.CHECK_EVERY iterations.
 
@@ -532,7 +545,7 @@ def run_model(gamma, model, verbose=True):
     use_E = "E" in model
     use_B = "B" in model
 
-    fbc = make_injection_bc(gamma)
+    fbc = make_injection_bc(gamma, injection)
     f = np.zeros((C.NS, C.NZ, C.NMU), dtype=np.float64)
 
     eps = np.zeros(C.NS)

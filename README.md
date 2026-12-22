@@ -26,7 +26,8 @@ Theoretical model of the transport of flare-accelerated electrons with the Fokke
 ├── scripts/                 what you run
 │   ├── run_solver.py        1. solves Fokker–Planck and saves f to results/fokker_planck/
 │   ├── run_pipeline.py      2. HXR polarization CSVs (energy, flux, Q/I)
-│   └── make_figures.py      3. figures, reading the saved f (never re-solves)
+│   ├── make_figures.py      3. figures, reading the saved f (never re-solves)
+│   └── make_limit_case_figures.py   summary figures: beam, Gaussian and isotropic injection
 ├── run_all.sh               runs 1, 2 and 3 in order
 ├── results/
 │   ├── fokker_planck/       f (.npz, not tracked by git), summary and profiles, Fig. 4, Fig. 1 v6, heatmaps
@@ -36,6 +37,17 @@ Theoretical model of the transport of flare-accelerated electrons with the Fokke
 │   └── padre_meeting/       talk: from Fokker–Planck to HXR polarization
 ├── requirements.txt
 └── .gitignore
+```
+
+## Limit cases of the injection
+
+Summary figures of the depth-integrated polarization for a beamed, a Gaussian (default) and an isotropic injection. They are not part of `run_all.sh`:
+
+```bash
+python scripts/run_solver.py                                        # Gaussian, skip if already solved
+python scripts/run_solver.py --injection beam --n-iter 20000
+python scripts/run_solver.py --injection isotropic --n-iter 20000
+python scripts/make_limit_case_figures.py                           # results/polarization/limit_cases/
 ```
 
 ## References

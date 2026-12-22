@@ -84,6 +84,14 @@ SIGMA_FACTOR = 1.0
 DELTA_LOW = 10.0                 # low-energy index that smooths the turnover of the power law
 DELTA_MU = 0.2                   # width of the injected pitch-angle distribution around mu = 1
 
+# Pitch-angle shape of the injected beam (fokker_planck.make_injection_bc):
+#   "gaussian"  : exp[-(1 - mu)^2 / DELTA_MU^2] for mu > 0, Eq. (15) (default)
+#   "beam"      : beamed limit, the same Gaussian with width DELTA_MU_BEAM. Not a delta at mu = 1,
+#                 because the boundary condition df/dmu = 0 would erase a beam of a single mu point
+#   "isotropic" : f independent of mu for mu > 0 (only downward electrons are injected at the top)
+INJECTIONS = ["gaussian", "beam", "isotropic"]
+DELTA_MU_BEAM = 0.05             # width of the "beam" injection, about 2 cells of the mu grid
+
 
 # MAGNETIC FIELD (hybrid model of the paper)
 # d ln B / d xi = ln(B_RATIO) / XI_C_MAG for xi < XI_C_MAG, and 0 deeper.

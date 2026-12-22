@@ -8,6 +8,11 @@ Usage
     python scripts/run_solver.py                         # all gammas (3, 7) and models (C, CE, CB, CEB)
     python scripts/run_solver.py --gamma 3 --model CEB   # a single case
     python scripts/run_solver.py --skip-existing         # do not recompute cases already saved
+    python scripts/run_solver.py --injection beam --n-iter 20000        # limit case: beamed injection
+    python scripts/run_solver.py --injection isotropic --n-iter 20000   # limit case: isotropic injection
+
+The isotropic case needs more iterations: electrons with mu ~ 0 move slowly along the loop,
+so the steady state takes longer to fill.
 
 It also writes results/fokker_planck/summary_<grid>.csv with the diagnostics of each case and
 results/fokker_planck/profiles_<grid>.csv with the beam density profiles of Eq. (22).
@@ -34,27 +39,35 @@ def main():
     parser.add_argument("--gamma", type=float, nargs="*", default=C.GAMMAS)
     parser.add_argument("--model", nargs="*", default=C.MODELS, choices=C.MODELS)
     parser.add_argument("--skip-existing", action="store_true")
+    parser.add_argument("--injection", default="gaussian", choices=C.INJECTIONS,
+                        help="pitch-angle shape of the injected beam (default: gaussian, Eq. 15)")
+    parser.add_argument("--n-iter", type=int, default=None,
+                        help="override config.N_ITER (maximum iterations) for this run")
     args = parser.parse_args()
+    if args.n_iter is not None:
+        C.N_ITER = args.n_iter
 
     print("Normalized Solver")
     grid.describe()
 
+    inj = args.injection
+    tag = grid_tag() + ("" if inj == "gaussian" else f"_{inj}")
     summary_rows = []
     for gamma in args.gamma:
         gamma = int(gamma) if float(gamma).is_integer() else gamma
         for model in args.model:
-            if args.skip_existing and f_path(gamma, model).exists():
-                print(f"Already saved, skipping: {f_path(gamma, model).name}")
+            if args.skip_existing and f_path(gamma, model, inj).exists():
+                print(f"Already saved, skipping: {f_path(gamma, model, inj).name}")
                 continue
 
             print("\n" + "-" * 72)
-            print(f"Running gamma={gamma}, model={model}")
+            print(f"Running gamma={gamma}, model={model}, injection={inj}")
             t0 = time.time()
-            f, eps, integ, diag = run_model(gamma, model)
+            f, eps, integ, diag = run_model(gamma, model, injection=inj)
             runtime = time.time() - t0
 
-            save_f(gamma, model, f, eps, integ, diag, runtime)
-            print(f"Saved: {f_path(gamma, model)}")
+            save_f(gamma, model, f, eps, integ, diag, runtime, injection=inj)
+            print(f"Saved: {f_path(gamma, model, inj)}")
 
             ratio = local_ratio(f, grid.z, grid.mu, grid.A_cross, grid.IS_DIAG)
             summary_rows.append([
@@ -71,7 +84,7 @@ def main():
 
     FP_DIR.mkdir(parents=True, exist_ok=True)
     if summary_rows:
-        summary_path = FP_DIR / f"summary_{grid_tag()}.csv"
+        summary_path = FP_DIR / f"summary_{tag}.csv"
         with open(summary_path, "w", newline="") as fcsv:
             writer = csv.writer(fcsv)
             writer.writerow([
@@ -83,15 +96,15 @@ def main():
         print(f"Saved: {summary_path}")
 
     # Beam density profiles (Eq. 22) for every case that exists on disk
-    profiles_path = FP_DIR / f"profiles_{grid_tag()}.csv"
+    profiles_path = FP_DIR / f"profiles_{tag}.csv"
     with open(profiles_path, "w", newline="") as fcsv:
         writer = csv.writer(fcsv)
         writer.writerow(["gamma", "model", "xi", "down", "up", "total", "A_cross"])
         for gamma in C.GAMMAS:
             for model in C.MODELS:
-                if not f_path(gamma, model).exists():
+                if not f_path(gamma, model, inj).exists():
                     continue
-                down, up = density_mu_sign_eq22(load_f(gamma, model), grid.z, grid.mu, grid.A_cross)
+                down, up = density_mu_sign_eq22(load_f(gamma, model, inj), grid.z, grid.mu, grid.A_cross)
                 total = down + up
                 for i in range(len(grid.xi)):
                     writer.writerow([gamma, model, grid.xi[i], down[i], up[i], total[i], grid.A_cross[i]])
