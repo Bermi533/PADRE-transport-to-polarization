@@ -1,7 +1,4 @@
 """
-grid.py
-=======
-
 Builds, from config.py, everything that depends only on position and not on the
 electron distribution:
 
@@ -17,7 +14,6 @@ Other modules import these arrays from here, so there is a single grid per run.
 """
 
 import numpy as np
-
 import config as C
 
 # Column depth scale [cm^-2] corresponding to s = 1.0 (dimensionless)
@@ -47,22 +43,16 @@ IS_DIAG = int(np.argmin(np.abs(xi - C.XI_DIAG)))   # index of the diagnostic dep
 # approximate the chromosphere-corona transition as a tanh function
 # Temperature drops and density rises across a tanh transition at XI_TR.
 T_arr = C.T_chr + (C.T_cor - C.T_chr) * 0.5 * (
-    1.0 - np.tanh(np.log10(xi / C.XI_TR) / C.W_TR)
-)
+    1.0 - np.tanh(np.log10(xi / C.XI_TR) / C.W_TR))
 
 n_dimless = C.n_cor + (C.n_chr - C.n_cor) * 0.5 * (
-    1.0 + np.tanh(np.log10(xi / C.XI_TR) / C.W_TR)
-)
+    1.0 + np.tanh(np.log10(xi / C.XI_TR) / C.W_TR))
 
-# Conductivity, Eq. (13): sigma = C n0 (kB T)^(3/2) / sqrt(me F0)
-sigma_base = (
-    (1.97 * np.sqrt(2.0 * np.pi) / 3.0)
-    * C.n0
-    * (C.k_B * T_arr)**1.5
-    / np.sqrt(C.me_g * C.F0)
-)
+# Conductivity, Eq. (13) Siversky & Zharkova 2009
+sigma_base = (1.97 * np.sqrt(2.0 * np.pi)) * (3.0/4.0)* C.n0 * (
+    (C.k_B * T_arr)**1.5 / np.sqrt(C.me_g * C.F0))
+
 sigma_dimless = C.SIGMA_FACTOR * sigma_base
-
 
 # Magnetic field
 # alpha_B = d ln B / d s = xi0 * d ln B / d xi, constant above XI_C_MAG and zero below.
@@ -71,7 +61,7 @@ alpha_val = xi0 * np.log(C.B_RATIO) / C.XI_C_MAG
 alpha_B[xi < C.XI_C_MAG] = alpha_val
 
 # A(s) = B0 / B(s), used in Eq. (22).
-# ln(B/B0) = integral of alpha_B ds (trapezoidal rule).
+# ln(B/B0) = integral of alpha_B ds (trapezoidal rule)
 lnB_over_B0 = np.zeros_like(s)
 for i in range(1, len(s)):
     ds_i = s[i] - s[i - 1]
@@ -95,7 +85,7 @@ def layer_thickness():
 
 
 def describe():
-    """Print the grid and the atmosphere at the diagnostic depth."""
+    """Print a summary of the grid and the local plasma parameters at the reference depth."""
     print(f"Grid: NS={C.NS}, NZ={C.NZ}, NMU={C.NMU}")
     print(f"xi0={xi0:.3e}, smin={smin:.3e}, smax={smax:.3e}")
     print(f"xi_diag={xi[IS_DIAG]:.3e}, s_diag={s[IS_DIAG]:.3e}")
