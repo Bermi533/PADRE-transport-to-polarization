@@ -28,7 +28,7 @@ Model labels: "C" collisions only, "CE" + electric field, "CB" + magnetic conver
 Important:
 - No parameter sweep is done here.
 - The collisional angular term is not artificially rescaled.
-- The only tuning knob is config.SIGMA_FACTOR, because the atmosphere is approximate.
+- config.SIGMA_FACTOR = 1 uses Eq. (13) as published; other values only explore a stronger or weaker return current.
 """
 
 import numpy as np
