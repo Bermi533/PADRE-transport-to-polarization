@@ -50,7 +50,7 @@ n_dimless = C.n_cor + (C.n_chr - C.n_cor) * 0.5 * (
 
 # Conductivity, Eq. (13) Siversky & Zharkova 2009
 sigma_base = (1.97 * np.sqrt(2.0 * np.pi)) * (3.0/4.0)* C.n0 * (
-    (C.k_B * T_arr)**1.5 / np.sqrt(C.me_g * C.F0))
+    (C.k_B * T_arr)**1.5 / (np.sqrt(C.me_g)  * C.F0))
 
 sigma_dimless = C.SIGMA_FACTOR * sigma_base
 

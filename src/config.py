@@ -64,11 +64,9 @@ MIN_ITER = 500                   # never stop before this iteration
 EPS_EVERY = 2                    # update the electric field every this many iterations
 OMEGA_EPS = 0.35                 # under-relaxation of the electric field update
 
-# Scale factor on the conductivity (Eq. 13). Kept because the atmosphere is an approximate
-# tanh profile, not the exact hydrodynamic table of the paper.
-#   If C+E stays too close to C, lower it (e.g. 5e-7).
-#   If C+E dominates too much, raise it (e.g. 2e-6).
-SIGMA_FACTOR = 1.0e-6
+# Same as Siversky & Zharkova (2009), but multiplied by SIGMA_FACTOR
+# (it was there to explore the effect of a stronger or weaker return-current electric field).
+SIGMA_FACTOR = 1.0
 
 
 # Injected beam (eq. 15)
