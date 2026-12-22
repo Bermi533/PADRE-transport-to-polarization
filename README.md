@@ -35,7 +35,6 @@ Theoretical model of the transport of flare-accelerated electrons with the Fokke
 ├── docs/
 │   ├── mcconnell2002/       from Klein–Nishina to the azimuthal modulation measured by a Compton polarimeter
 │   └── padre_meeting/       talk: from Fokker–Planck to HXR polarization
-├── requirements.txt
 └── .gitignore
 ```
 
